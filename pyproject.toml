@@ -1,6 +1,6 @@
 [project]
 name = "datar-arrow"
-version = "0.2.1"
+dynamic = ["version"]
 description = "The pyarrow backend for datar"
 authors = [{name = "pwwang", email = "pwwang@pwwang.com"}]
 license = {text = "MIT"}
@@ -10,6 +10,9 @@ dependencies = [
     "datar",
     "pyarrow>=20",
 ]
+
+[tool.hatch.version]
+path = "datar_arrow/version.py"
 
 [project.optional-dependencies]
 scipy = ["scipy>=1.6"]
