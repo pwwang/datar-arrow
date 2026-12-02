@@ -1,6 +1,6 @@
 [project]
 name = "datar-arrow"
-version = "0.2.1"
+dynamic = ["version"]
 description = "The pyarrow backend for datar"
 authors = [{name = "pwwang", email = "pwwang@pwwang.com"}]
 license = {text = "MIT"}
@@ -8,8 +8,14 @@ readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
     "datar",
+    # utils.py and every api module import numpy at module level, so it has to
+    # be a hard dependency: a bare install could not even import the package.
+    "numpy",
     "pyarrow>=20",
 ]
+
+[tool.hatch.version]
+path = "datar_arrow/version.py"
 
 [project.optional-dependencies]
 scipy = ["scipy>=1.6"]
