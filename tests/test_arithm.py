@@ -215,3 +215,13 @@ def test_quantile():
         quantile(x, [0.25, 0.75], na_rm=False, type_=7),
         [1.5, 2.5],
     )
+
+
+def test_signif_with_zeros():
+    """signif(0, n) is 0; log10(0) must not make the digit count infinite."""
+    assert_iterable_equal(signif([0.0, 1.234], 2), [0.0, 1.2])
+
+
+def test_cov_na_rm():
+    """R: cov(c(1,2,3), c(1,NA,3), use="complete.obs") is 2."""
+    assert_equal(cov([1.0, 2.0, 3.0], [1.0, None, 3.0], na_rm=True), 2.0)

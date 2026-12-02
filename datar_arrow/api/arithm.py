@@ -61,6 +61,19 @@ def _cov(x, y=None, na_rm: bool = False, ddof: int = 1):
             "In `cov(...)`: `x` and `y` must have the same length"
         )
 
+    if na_rm:
+        # R's use="complete.obs" drops pairs, so ddof applies to the number of
+        # complete pairs rather than to the vector length.
+        complete = pc.and_(
+            pc.is_valid(x.storage),
+            pc.is_valid(y.storage),
+        )
+        count = pc.sum(pc.cast(complete, "int64")).as_py()
+    else:
+        count = n
+    if count <= ddof:
+        return None
+
     xmean = pc.mean(x.storage, skip_nulls=na_rm)
     ymean = pc.mean(y.storage, skip_nulls=na_rm)
     x = x - xmean
@@ -70,7 +83,7 @@ def _cov(x, y=None, na_rm: bool = False, ddof: int = 1):
             pc.multiply(x.storage, y.storage),
             skip_nulls=na_rm,
         ),
-        (n - ddof),
+        (count - ddof),
     )
 
 
@@ -202,13 +215,17 @@ def _sign(x):
 def _signif(x, digits: int = 6):
     x = make_array(x)
     digits = pc.subtract(digits, pc.ceil(pc.log10(pc.abs(x.storage))))
+    # log10(0) is -inf, so the digit count becomes +inf and cannot be cast to
+    # int64. signif(0, n) is 0 for any n, so an infinite count becomes 0.
+    digits = pc.if_else(pc.is_finite(digits), digits, 0.0)
     digits = _pmax(
         digits,
         0,
         na_rm=True,
     ).cast("int64")
     return make_array(
-        round(i, d.as_py()) for i, d in zip(x, digits)  # type: ignore
+        None if val is None else round(val, 0 if dig is None else dig)
+        for val, dig in zip(x.storage.to_pylist(), digits.to_pylist())
     )
 
 
