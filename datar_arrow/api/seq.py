@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 from datar.core.utils import logger
 from datar.apis.base import (
     rep,
@@ -18,7 +19,7 @@ from datar.apis.base import (
     seq_len,
     match,
 )
-from ..utils import is_null, make_array, is_scalar, wrap_arrow_result
+from ..utils import make_array, is_scalar, wrap_arrow_result
 
 
 @rep.register(object, backend="arrow")
@@ -100,15 +101,25 @@ def _lengths(x) -> pa.IntegerArray:
 
 @order.register(object, backend="arrow")
 def _order(x, decreasing: bool = False, na_last: bool = True):
-    and_ = not na_last and decreasing
-    or_ = not na_last or decreasing
-    na = -np.inf if or_ and not and_ else np.inf
-
     x = make_array(x)
-    xtype = x.type
-    x = np.where(is_null(x), na, x)
-    out = np.argsort(x)
-    return make_array(out[::-1] if decreasing else out, dtype=xtype)
+    nulls = np.asarray(pc.is_null(x.storage), dtype=bool)
+    if not nulls.any():
+        out = np.asarray(pc.sort_indices(x.storage))
+        return make_array(out[::-1] if decreasing else out)
+
+    # Sort the non-null values first and place the nulls at the front or the
+    # back. Filling with +/-inf only works for numbers; object arrays (strings
+    # with None) need the nulls kept out of the comparison.
+    keep = np.flatnonzero(~nulls)
+    sub = make_array(x.storage.take(pa.array(keep, type=pa.int64())))
+    out = keep[np.asarray(pc.sort_indices(sub.storage))]
+    if decreasing:
+        out = out[::-1]
+
+    null_idx = np.flatnonzero(nulls)
+    if na_last:
+        return make_array(np.concatenate([out, null_idx]))
+    return make_array(np.concatenate([null_idx, out]))
 
 
 @sort.register(object, backend="arrow")
@@ -136,6 +147,8 @@ def _rank(x, na_last: bool = True, ties_method: str = "average"):
             "`rank` requires `scipy` package.\n" "Try: pip install -U scipy"
         ) from imperr
 
+    # R's ties methods use different names in scipy
+    ties_method = {"first": "ordinal"}.get(ties_method, ties_method)
     return make_array(stats.rankdata(x, method=ties_method))
 
 
@@ -198,14 +211,29 @@ def _seq(
         to = from_
 
     if length_out is not None:
-        by = (float(to) - float(from_)) / float(length_out)
+        # R: seq(from, to, length.out = n) divides the interval into n - 1
+        # steps, so the sequence always reaches `to`.
+        #   seq(1, 5, length.out = 3) -> 1 3 5
+        length_int = int(length_out)
+        if length_int <= 0:
+            return make_array([])
+        if length_int == 1:
+            return make_array([from_])
+        by = (float(to) - float(from_)) / float(length_int - 1)
+        length_out = length_int
     elif by is None:
         by = 1 if to > from_ else -1
         length_out = to - from_ + 1 if to > from_ else from_ - to + 1
     else:
         length_out = (to - from_ + 1.1 * by) // by
 
-    return make_array([from_ + n * by for n in range(int(length_out))])
+    out = [from_ + n * by for n in range(int(length_out))]
+    # R keeps the sequence integral when both ends are integral and the step
+    # lands on whole numbers.
+    integral_ends = isinstance(from_, int) and isinstance(to, int)
+    if integral_ends and all(float(val).is_integer() for val in out):
+        out = [int(val) for val in out]
+    return make_array(out)
 
 
 @seq_along.register(object, backend="arrow")
