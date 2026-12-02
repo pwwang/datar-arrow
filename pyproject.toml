@@ -8,6 +8,9 @@ readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
     "datar",
+    # utils.py and every api module import numpy at module level, so it has to
+    # be a hard dependency: a bare install could not even import the package.
+    "numpy",
     "pyarrow>=20",
 ]
 
