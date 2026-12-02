@@ -342,10 +342,19 @@ def _chartr(old, new, x):
     old = _warn_more_pat_or_rep(old, "chartr", "old")
     new = _warn_more_pat_or_rep(new, "chartr", "new")
 
-    new = new[: len(old)]
-    for oldc, newc in zip(old, new):
-        x = pc.replace_substring(x.storage, oldc, newc)
-    return x[0] if x_scalar else x
+    # Translate every character at once. Replacing sequentially corrupts
+    # overlapping translations, e.g. chartr("ab", "ba", "ab") -> "aa", and it
+    # also broke after the first character because .storage belongs to
+    # DatarArray while replace_substring returns a plain pyarrow array.
+    table = {ord(oldc): newc for oldc, newc in zip(old, new[: len(old)])}
+    out = make_array(
+        [
+            None if val is None else val.translate(table)
+            for val in x.storage.to_pylist()
+        ],
+        dtype=str,
+    )
+    return out[0] if x_scalar else out
 
 
 @nchar.register(object, backend="arrow")
