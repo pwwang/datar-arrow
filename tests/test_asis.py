@@ -388,3 +388,9 @@ def test_as_date_error():
 
     out = as_date("1990-1-1", format="%Y", optional=True)
     assert_equal(out, None)  # NA
+
+
+def test_as_date_origin_defaults_to_r():
+    """R: as.Date(0) is 1970-01-01."""
+    assert_equal(as_date(0), datetime.date(1970, 1, 1))
+    assert_equal(as_date(1), datetime.date(1970, 1, 2))
