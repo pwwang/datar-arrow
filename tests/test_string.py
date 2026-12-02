@@ -192,3 +192,10 @@ def test_nzchar():
     assert_iterable_equal(
         nzchar(["a", "", None], keep_na=True), [True, False, None]
     )
+
+
+def test_chartr_overlapping():
+    """Every character is translated at once, so overlaps do not corrupt."""
+    assert_equal(chartr("ab", "ba", "ab"), "ba")
+    assert_equal(chartr("ab", "ba", "a"), "b")
+    assert_iterable_equal(chartr("ab", "ba", ["ab", "ba"]), ["ba", "ab"])

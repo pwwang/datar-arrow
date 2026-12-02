@@ -129,7 +129,13 @@ def test_seq():
     assert_iterable_equal(seq(None, length_out=3), [1, 2, 3])
     assert_iterable_equal(seq(None, to=3), [1, 2, 3])
     assert_iterable_equal(seq(3), [1, 2, 3])
-    assert_iterable_equal(seq(1, 3, length_out=2), [1, 2])
+    # R: seq(1, 3, length.out = 2) -> 1 3
+    assert_iterable_equal(seq(1, 3, length_out=2), [1, 3])
+    assert_iterable_equal(seq(1, 5, length_out=3), [1, 3, 5])
+    assert_iterable_equal(seq(1, 10, length_out=4), [1, 4, 7, 10])
+    assert_iterable_equal(seq(5, 1, length_out=3), [5, 3, 1])
+    assert_iterable_equal(seq(1, 5, length_out=1), [1])
+    assert_iterable_equal(seq(1, 5, length_out=0), [])
 
 
 def test_seq_along():
@@ -146,3 +152,22 @@ def test_seq_len():
 def test_match():
     assert_iterable_equal(match([1, 2, 3], [2, 3, 4]), [-1, 0, 1])
     assert_iterable_equal(match([1, 2, 3], [2, 3, 4], nomatch=0), [0, 0, 1])
+
+
+def test_order_with_nulls():
+    """Nulls are placed, not compared. R: order(c("b", NA, "a")) -> 3 1 2."""
+    assert_iterable_equal(order(pa.array(["b", None, "a"])), [2, 0, 1])
+    assert_iterable_equal(
+        order(pa.array(["b", None, "a"]), na_last=False), [1, 2, 0]
+    )
+    assert_iterable_equal(order(pa.array([3, None, 1])), [2, 0, 1])
+    assert_iterable_equal(
+        order(pa.array([3, None, 1]), decreasing=True), [0, 2, 1]
+    )
+
+
+def test_rank_ties_first():
+    """R names this ties method "first"; scipy calls it "ordinal"."""
+    assert_iterable_equal(
+        rank(pa.array([1.0, 1.0, 2.0]), ties_method="first"), [1, 2, 3]
+    )

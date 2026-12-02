@@ -13,16 +13,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: [3.9, "3.10", "3.11", "3.12"]
+        python-version: [3.9, "3.10", 3.11, 3.12, 3.13, 3.14]
         pyarrow: [
           pyarrow==20.0.0,
           pyarrow==21.0.0,
           pyarrow==22.0.0,
-          pyarrow  # lastest
+          pyarrow  # newest resolvable for the interpreter
         ]
         exclude:
+          # pyarrow 22 requires-python >=3.10
           - python-version: 3.9
             pyarrow: pyarrow==22.0.0
+          # pyarrow 20 and 21 publish no cp314 wheel, so 3.14 would compile
+          # Arrow from source instead of installing a binary
+          - python-version: 3.14
+            pyarrow: pyarrow==20.0.0
+          - python-version: 3.14
+            pyarrow: pyarrow==21.0.0
 
     steps:
       - uses: actions/checkout@v6

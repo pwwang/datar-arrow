@@ -121,3 +121,8 @@ def test_outer():
     assert len(out) == 2
     assert_iterable_equal(out[0], [2, 3, 4])
     assert_iterable_equal(out[1], [3, 4, 5])
+
+
+def test_tail_zero_is_empty():
+    """tail(x, 0) is empty, not the whole vector."""
+    assert_iterable_equal(tail(pa.array([1, 2, 3]), 0), [])
